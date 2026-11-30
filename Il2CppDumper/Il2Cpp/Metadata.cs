@@ -7,7 +7,7 @@ using System.Text;
 
 namespace Il2CppDumper
 {
-    public sealed class Metadata : BinaryStream
+    public sealed partial class Metadata : BinaryStream
     {
         public Il2CppGlobalMetadataHeader header;
         public Il2CppImageDefinition[] imageDefs;
@@ -16,12 +16,12 @@ namespace Il2CppDumper
         public Il2CppMethodDefinition[] methodDefs;
         public Il2CppParameterDefinition[] parameterDefs;
         public Il2CppFieldDefinition[] fieldDefs;
-        private readonly Dictionary<int, Il2CppFieldDefaultValue> fieldDefaultValuesDic;
-        private readonly Dictionary<int, Il2CppParameterDefaultValue> parameterDefaultValuesDic;
+        private Dictionary<int, Il2CppFieldDefaultValue> fieldDefaultValuesDic;
+        private Dictionary<int, Il2CppParameterDefaultValue> parameterDefaultValuesDic;
         public Il2CppPropertyDefinition[] propertyDefs;
         public Il2CppCustomAttributeTypeRange[] attributeTypeRanges;
         public Il2CppCustomAttributeDataRange[] attributeDataRanges;
-        private readonly Dictionary<Il2CppImageDefinition, Dictionary<uint, int>> attributeTypeRangesDic;
+        private Dictionary<Il2CppImageDefinition, Dictionary<uint, int>> attributeTypeRangesDic;
         public Il2CppStringLiteral[] stringLiterals;
         private readonly Il2CppMetadataUsageList[] metadataUsageLists;
         private readonly Il2CppMetadataUsagePair[] metadataUsagePairs;
@@ -59,6 +59,14 @@ namespace Il2CppDumper
                 throw new NotSupportedException($"ERROR: Metadata file supplied is not a supported version[{version}].");
             }
             Version = version;
+            if (Version >= 39)
+            {
+                // Unity 6 switched to interleaved (offset, byteSize, elementCount)
+                // table descriptors and variable-width indices. Those widths are
+                // derived from the table counts in the file itself.
+                ReadMetadataV39();
+                return;
+            }
             header = ReadClass<Il2CppGlobalMetadataHeader>(0);
             if (version == 24)
             {
@@ -318,10 +326,21 @@ namespace Il2CppDumper
 
         public string GetStringFromIndex(uint index)
         {
+            if (index >= header.stringSize)
+            {
+                return string.Empty;
+            }
             if (!stringCache.TryGetValue(index, out var result))
             {
-                result = ReadStringToNull(header.stringOffset + index);
-                stringCache.Add(index, result);
+                try
+                {
+                    result = ReadStringToNull(header.stringOffset + index);
+                    stringCache.Add(index, result);
+                }
+                catch (EndOfStreamException)
+                {
+                    result = string.Empty;
+                }
             }
             return result;
         }

@@ -119,4 +119,4 @@ If you have a rooted Android phone, you can try my other project [Zygisk-Il2CppD
 
 ## Credits
 
-- Jumboperson - [Il2CppDumper](https://github.com/Jumboperson/Il2CppDumper)
+- Perfare - [Il2CppDumper](https://github.com/Perfare/Il2CppDumper)
